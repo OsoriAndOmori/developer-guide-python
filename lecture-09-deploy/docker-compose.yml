@@ -1,0 +1,26 @@
+x-app: &app
+  image: python:3.11-slim
+  command: ["python", "-u", "/srv/app.py"]  # exec 형식이어야 SIGTERM 이 파이썬까지 온다
+  stop_grace_period: 10s                    # 이 시간이 지나면 SIGKILL
+  volumes:
+    - ./app.py:/srv/app.py:ro
+    - ./deploy:/deploy:ro
+
+services:
+  app1:
+    <<: *app
+    container_name: lecture09-app1
+    environment: { APP_NAME: app1 }
+    ports: ["127.0.0.1:8091:8000"]
+  app2:
+    <<: *app
+    container_name: lecture09-app2
+    environment: { APP_NAME: app2 }
+    ports: ["127.0.0.1:8092:8000"]
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: lecture09-nginx
+    ports: ["127.0.0.1:8090:80"]
+    volumes:
+      - ./nginx:/etc/nginx/conf.d
+    depends_on: [app1, app2]
