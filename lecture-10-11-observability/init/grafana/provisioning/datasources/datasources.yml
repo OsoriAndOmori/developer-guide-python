@@ -11,3 +11,18 @@ datasources:
     type: loki
     uid: loki
     url: http://loki:3100
+  - name: InfluxDB
+    type: influxdb
+    uid: influxdb
+    url: http://influxdb:8086
+    jsonData:
+      dbName: k6
+      httpMode: GET
+  - name: Elasticsearch
+    type: elasticsearch
+    uid: elasticsearch
+    url: http://elasticsearch:9200
+    jsonData:
+      index: logs-*
+      timeField: "@timestamp"
+      logMessageField: message

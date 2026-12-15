@@ -25,8 +25,14 @@ Spring repo 컨테이너와 포트가 같아서 둘을 동시에 띄울 수 없�
 
 처음 로그인하면 비밀번호 변경을 묻는데 `Skip` 해도 된다.
 
-**Dashboards > lecture > lecture app** : 요청 수, 95% 응답 시간, 커넥션 풀, 메모리, CPU, up, 에러 로그.
-Prometheus, Loki 데이터 소스와 이 대시보드는 `init/grafana/` 의 파일로 자동 등록된다.
+데이터 소스 4개와 대시보드 4개가 `init/grafana/` 의 파일로 자동 등록된다. **Dashboards > lecture**
+
+| 대시보드 | 데이터 소스 | 보는 것 |
+|---|---|---|
+| lecture app | Prometheus | 요청 수, 95% 응답 시간, 커넥션 풀, 메모리, CPU, up, 에러 로그 |
+| k6 부하 테스트 | InfluxDB | 초당 요청, 동시 사용자, 응답 시간, 실패 비율 |
+| 로그 | Loki | 로그 유입량, 레벨별 건수, 앱 / nginx 로그 (위의 검색어 칸) |
+| 로그 분석 | Elasticsearch | 상태 코드별, 평균 응답 시간, 많이 불린 URL, 에러 로그 |
 
 ### 패널 직접 만들기
 
@@ -39,19 +45,21 @@ Prometheus, Loki 데이터 소스와 이 대시보드는 `init/grafana/` 의 파
 파일에서 온 대시보드는 화면에서 고쳐 저장해도 파일에는 반영되지 않는다.
 남기려면 Export > Export as JSON 으로 받아 `init/grafana/dashboards/app.json` 을 바꾼다.
 
-### 데이터 소스 직접 추가하기
+### 데이터 소스를 직접 추가하면
 
 Connections > Data sources > Add new data source. Grafana 도 컨테이너라 `localhost` 가 아니라 서비스 이름을 쓴다.
+(자동 등록된 것은 화면에서 고칠 수 없으니, 연습할 때는 다른 이름으로 하나 더 만든다)
 
 | 종류 | URL | 추가 설정 |
 |---|---|---|
+| Prometheus | `http://prometheus:9090` | |
+| Loki | `http://loki:3100` | |
 | InfluxDB | `http://influxdb:8086` | Database `k6` |
 | Elasticsearch | `http://elasticsearch:9200` | Index `logs-*`, Time field `@timestamp` |
 
 ### 남이 만든 대시보드 가져오기
 
 Dashboards > New > Import 에 grafana.com/grafana/dashboards 의 ID 나 JSON 파일을 넣고 데이터 소스를 고른다.
-k6 결과는 InfluxDB 1.x 용 k6 대시보드를 찾아 가져온다.
 
 ## 10강 로깅
 

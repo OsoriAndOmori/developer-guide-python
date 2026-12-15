@@ -1,6 +1,6 @@
 {
   "uid": "lecture-app",
-  "title": "lecture app",
+  "title": "lecture app (Prometheus)",
   "schemaVersion": 39,
   "refresh": "5s",
   "time": {
@@ -24,13 +24,13 @@
       },
       "targets": [
         {
+          "expr": "sum by (path, status) (rate(http_requests_total[30s]))",
+          "legendFormat": "{{path}} {{status}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "expr": "sum by (path, status) (rate(http_requests_total[30s]))",
-          "legendFormat": "{{path}} {{status}}"
+          }
         }
       ],
       "fieldConfig": {
@@ -57,13 +57,13 @@
       },
       "targets": [
         {
+          "expr": "histogram_quantile(0.95, sum by (le, path) (rate(http_request_duration_seconds_bucket[30s])))",
+          "legendFormat": "{{path}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le, path) (rate(http_request_duration_seconds_bucket[30s])))",
-          "legendFormat": "{{path}}"
+          }
         }
       ],
       "fieldConfig": {
@@ -90,22 +90,22 @@
       },
       "targets": [
         {
+          "expr": "db_pool_checked_out",
+          "legendFormat": "빌려 간 연결",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "expr": "db_pool_checked_out",
-          "legendFormat": "빌려 간 연결"
+          }
         },
         {
+          "expr": "db_pool_size",
+          "legendFormat": "풀 크기",
           "refId": "B",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "expr": "db_pool_size",
-          "legendFormat": "풀 크기"
+          }
         }
       ],
       "fieldConfig": {
@@ -132,22 +132,22 @@
       },
       "targets": [
         {
+          "expr": "process_resident_memory_bytes{job=\"dev-guide-python-app\"}",
+          "legendFormat": "app RSS",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "expr": "process_resident_memory_bytes{job=\"dev-guide-python-app\"}",
-          "legendFormat": "app RSS"
+          }
         },
         {
+          "expr": "vector(512*1024*1024)",
+          "legendFormat": "제한",
           "refId": "B",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "expr": "vector(512*1024*1024)",
-          "legendFormat": "제한"
+          }
         }
       ],
       "fieldConfig": {
@@ -174,13 +174,13 @@
       },
       "targets": [
         {
+          "expr": "rate(process_cpu_seconds_total{job=\"dev-guide-python-app\"}[30s])",
+          "legendFormat": "app",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "expr": "rate(process_cpu_seconds_total{job=\"dev-guide-python-app\"}[30s])",
-          "legendFormat": "app"
+          }
         }
       ],
       "fieldConfig": {
@@ -193,7 +193,7 @@
     },
     {
       "id": 6,
-      "title": "앱이 떠 있나 (1 = up)",
+      "title": "수집 대상이 살아 있나 (1 = up)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -207,13 +207,13 @@
       },
       "targets": [
         {
+          "expr": "up",
+          "legendFormat": "{{job}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "expr": "up{job=\"dev-guide-python-app\"}",
-          "legendFormat": "up"
+          }
         }
       ],
       "fieldConfig": {
@@ -240,13 +240,13 @@
       },
       "targets": [
         {
+          "expr": "{log_type=\"app\", level=~\"WARNING|ERROR\"}",
+          "legendFormat": "",
           "refId": "A",
           "datasource": {
             "type": "loki",
             "uid": "loki"
-          },
-          "expr": "{log_type=\"app\", level=~\"WARNING|ERROR\"}",
-          "legendFormat": ""
+          }
         }
       ],
       "options": {
