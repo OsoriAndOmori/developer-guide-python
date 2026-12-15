@@ -8,6 +8,7 @@
    지표  app :8081/metrics <- prometheus :9090 <- grafana :3000
    로그  nginx, app 로그 파일 -> filebeat -> logstash :5044 -> elasticsearch :9200
                                                         -> loki :3100 <- grafana
+                                          elasticsearch <- kibana :5601
    부하  k6 -> influxdb :8086 <- grafana
 ```
 
@@ -60,6 +61,21 @@ Connections > Data sources > Add new data source. Grafana 도 컨테이너라 `l
 ### 남이 만든 대시보드 가져오기
 
 Dashboards > New > Import 에 grafana.com/grafana/dashboards 의 ID 나 JSON 파일을 넣고 데이터 소스를 고른다.
+
+## Kibana (http://localhost:5601, 로그인 없음)
+
+왼쪽 메뉴 > Discover. `logs` data view 는 `kibana-setup` 컨테이너가 만들어 둔다. 처음 뜨는 데 1~2분 걸린다.
+오른쪽 위 시간 범위를 넓히지 않으면 빈 화면일 수 있다.
+
+검색창(KQL) 예
+
+| 찾는 것 | 입력 |
+|---|---|
+| 에러 | `level : "ERROR"` |
+| nginx 500 | `log_type : "nginx" and http.response.status_code : 500` |
+| 3초 넘게 걸린 요청 | `app.ms > 3000` |
+
+왼쪽 필드 이름을 누르면 값의 분포가 나오고, `+` 로 표의 컬럼에 추가한다.
 
 ## 10강 로깅
 
