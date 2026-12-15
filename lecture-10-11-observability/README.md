@@ -123,4 +123,31 @@ curl -i localhost/stack-overflow
 - 앱 로그 파일도 filebeat 가 수집한다.
 - nginx 로그 파일 이름을 `app.access.log` 로 바꿨다. 기본 이름은 stdout 으로 가는 링크라 파일로 읽을 수 없다.
 - uvicorn 워커는 1개다. 여러 개면 워커마다 지표가 따로라 별도 설정(multiprocess mode)이 필요하다.
-- tracing(pinpoint)과 slack 알람은 넣지 않았다.
+- pinpoint 와 slack 알람은 넣지 않았다. tracing 은 아래의 OTel + Jaeger 로 본다.
+
+## 마지막: OTel 과 Jaeger
+
+앞의 실습을 다 한 뒤, 내렸다가 파일 하나를 덧붙여 다시 올린다.
+
+```bash
+docker compose down
+docker compose -f docker-compose.yml -f docker-compose.otel.yml up -d --build
+```
+
+Jaeger : http://localhost:16686 > Service `dev-guide-python-app` > Find Traces
+
+```
+app (OTel SDK) --OTLP :4317--> jaeger
+```
+
+| 해 볼 것 | 보이는 것 |
+|---|---|
+| `curl 'localhost/sample?id=1'` | 요청 안에 `connect` 와 `SELECT` 구간 |
+| `/db/slow?seconds=4` 를 7개 동시에 | 성공은 `SELECT` 가 4초, 실패는 `connect` 가 3초이고 SQL 까지 못 감 (풀 고갈) |
+| Kibana 에서 `app.trace_id : *` | 로그의 `app.trace_id` 를 Jaeger 오른쪽 위 검색창에 넣으면 그 요청의 트레이스 |
+
+- 켜는 방법은 `docker-compose.otel.yml` 에 있다. SQLAlchemy 와 logging 은 `opentelemetry-instrument` 로 감싸기만 하면 된다.
+- FastAPI 는 요청 로그에도 trace_id 가 남도록 `app/main.py` 맨 아래에서 직접 붙인다.
+- 여기서는 앱이 Jaeger 로 바로 보낸다. 실제로는 중간에 OTel Collector 를 두는 경우가 많다.
+- 끌 때: `docker compose -f docker-compose.yml -f docker-compose.otel.yml down`
+

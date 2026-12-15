@@ -1,6 +1,7 @@
 """모니터링 / 로깅 실습용 서버. 일부러 문제를 만드는 API 가 들어 있다."""
 import json
 import logging
+import os
 import time
 
 from fastapi import FastAPI, Request
@@ -14,6 +15,9 @@ class JsonFormatter(logging.Formatter):
         body = {"time": self.formatTime(record), "level": record.levelname,
                 "logger": record.name, "message": record.getMessage()}
         body.update(getattr(record, "fields", {}))
+        trace_id = getattr(record, "otelTraceID", "0")  # OTel 을 켰을 때만 붙는다
+        if trace_id != "0":
+            body["trace_id"] = trace_id
         if record.exc_info:
             body["exception"] = self.formatException(record.exc_info)[-4000:]
         return json.dumps(body, ensure_ascii=False)
@@ -97,3 +101,9 @@ def stack_overflow():
     except RecursionError:
         log.exception("stack overflow")
         raise
+
+
+# OTel 을 켰을 때만. 위의 observe 미들웨어보다 바깥에 붙어야 요청 로그에도 trace_id 가 남는다
+if os.getenv("OTEL_SERVICE_NAME"):
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+    FastAPIInstrumentor.instrument_app(app)

@@ -1,0 +1,18 @@
+# 마지막 시간: OTel 을 켜고 Jaeger 에서 트레이스를 본다
+#   docker compose down
+#   docker compose -f docker-compose.yml -f docker-compose.otel.yml up -d --build
+services:
+  app:
+    # opentelemetry-instrument 로 감싸면 SQLAlchemy, logging 은 코드 수정 없이 계측된다
+    command: ["opentelemetry-instrument", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]
+    environment:
+      - OTEL_SERVICE_NAME=dev-guide-python-app
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=none      # 지표는 지금처럼 prometheus 가 가져간다
+      - OTEL_LOGS_EXPORTER=none         # 로그는 지금처럼 filebeat 가 읽는다
+      - OTEL_PYTHON_DISABLED_INSTRUMENTATIONS=fastapi  # main.py 맨 아래에서 직접 붙인다 (순서 때문에)
+
+  jaeger:                               # 트레이스를 받아(OTLP) 저장하고 보여 준다
+    image: jaegertracing/jaeger:2.4.0
+    ports: ["16686:16686"]

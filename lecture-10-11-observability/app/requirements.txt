@@ -4,3 +4,9 @@ sqlalchemy==2.0.36
 pymysql==1.1.1
 cryptography==44.0.0
 prometheus-client==0.21.1
+# OTel: 설치만 되어 있고, docker-compose.otel.yml 로 켤 때만 동작한다
+opentelemetry-distro==0.50b0
+opentelemetry-exporter-otlp==1.29.0
+opentelemetry-instrumentation-fastapi==0.50b0
+opentelemetry-instrumentation-sqlalchemy==0.50b0
+opentelemetry-instrumentation-logging==0.50b0
