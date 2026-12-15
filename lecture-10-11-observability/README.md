@@ -21,16 +21,37 @@ docker compose down              # 데이터까지 지우려면 down -v
 
 Spring repo 컨테이너와 포트가 같아서 둘을 동시에 띄울 수 없다.
 
-## Grafana 연결 (http://localhost:3000, 처음 계정 admin / admin)
+## Grafana (http://localhost:3000, admin / admin)
 
-Connections > Data sources 에서 직접 추가한다. Grafana 도 컨테이너라 `localhost` 가 아니라 서비스 이름을 쓴다.
+처음 로그인하면 비밀번호 변경을 묻는데 `Skip` 해도 된다.
+
+**Dashboards > lecture > lecture app** : 요청 수, 95% 응답 시간, 커넥션 풀, 메모리, CPU, up, 에러 로그.
+Prometheus, Loki 데이터 소스와 이 대시보드는 `init/grafana/` 의 파일로 자동 등록된다.
+
+### 패널 직접 만들기
+
+1. Dashboards > New > New dashboard > Add visualization
+2. 데이터 소스 `Prometheus` 선택
+3. 아래 Query 에서 `Code` 로 바꾸고 PromQL 입력 (11강 표 참고) > Run queries
+4. 오른쪽에서 Title, Unit 설정 (Legend 는 쿼리의 Options 에서 `{{status}}` 처럼)
+5. Save dashboard
+
+파일에서 온 대시보드는 화면에서 고쳐 저장해도 파일에는 반영되지 않는다.
+남기려면 Export > Export as JSON 으로 받아 `init/grafana/dashboards/app.json` 을 바꾼다.
+
+### 데이터 소스 직접 추가하기
+
+Connections > Data sources > Add new data source. Grafana 도 컨테이너라 `localhost` 가 아니라 서비스 이름을 쓴다.
 
 | 종류 | URL | 추가 설정 |
 |---|---|---|
-| Prometheus | `http://prometheus:9090` | |
-| Loki | `http://loki:3100` | |
 | InfluxDB | `http://influxdb:8086` | Database `k6` |
 | Elasticsearch | `http://elasticsearch:9200` | Index `logs-*`, Time field `@timestamp` |
+
+### 남이 만든 대시보드 가져오기
+
+Dashboards > New > Import 에 grafana.com/grafana/dashboards 의 ID 나 JSON 파일을 넣고 데이터 소스를 고른다.
+k6 결과는 InfluxDB 1.x 용 k6 대시보드를 찾아 가져온다.
 
 ## 10강 로깅
 

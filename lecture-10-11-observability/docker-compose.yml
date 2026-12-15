@@ -39,11 +39,13 @@ services:
       - ./init/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
 
-  grafana:                      # 보는 화면. 데이터 소스는 직접 연결해 본다
+  grafana:                      # 보는 화면. 데이터 소스와 대시보드 1개는 파일로 자동 등록
     image: grafana/grafana:11.4.0
     ports: ["3000:3000"]
     volumes:
       - grafana-data:/var/lib/grafana
+      - ./init/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./init/grafana/dashboards:/var/lib/grafana-dashboards:ro
 
   nginx:
     image: nginx:1.27-alpine
