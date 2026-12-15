@@ -1,0 +1,14 @@
+filebeat.inputs:
+  - type: filestream
+    id: nginx
+    paths: ["/var/log/nginx/app.access.log", "/var/log/nginx/app.error.log"]
+    fields: { log_type: nginx }
+    fields_under_root: true
+  - type: filestream
+    id: app
+    paths: ["/var/log/app/app.log"]
+    fields: { log_type: app }
+    fields_under_root: true
+
+output.logstash:
+  hosts: ["logstash:5044"]

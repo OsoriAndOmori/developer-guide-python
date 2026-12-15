@@ -1,0 +1,81 @@
+# lecture 10 · 11 - 로깅과 모니터링
+
+`developer-guide-spring` 의 docker compose 와 같은 구성을 Python(FastAPI) 앱에 붙였다.
+
+```
+요청 -> nginx :80 -> app :8080 -> mysql :3306
+                      |
+   지표  app :8081/metrics <- prometheus :9090 <- grafana :3000
+   로그  nginx, app 로그 파일 -> filebeat -> logstash :5044 -> elasticsearch :9200
+                                                        -> loki :3100 <- grafana
+   부하  k6 -> influxdb :8086 <- grafana
+```
+
+## 실행
+
+```bash
+docker compose up -d --build     # 처음은 이미지를 받느라 오래 걸린다. 로그 수집은 1~2분 뒤부터
+docker compose run --rm k6       # 10초 동안 동시 10명
+docker compose down              # 데이터까지 지우려면 down -v
+```
+
+Spring repo 컨테이너와 포트가 같아서 둘을 동시에 띄울 수 없다.
+
+## Grafana 연결 (http://localhost:3000, 처음 계정 admin / admin)
+
+Connections > Data sources 에서 직접 추가한다. Grafana 도 컨테이너라 `localhost` 가 아니라 서비스 이름을 쓴다.
+
+| 종류 | URL | 추가 설정 |
+|---|---|---|
+| Prometheus | `http://prometheus:9090` | |
+| Loki | `http://loki:3100` | |
+| InfluxDB | `http://influxdb:8086` | Database `k6` |
+| Elasticsearch | `http://elasticsearch:9200` | Index `logs-*`, Time field `@timestamp` |
+
+## 10강 로깅
+
+| 해 볼 것 | 방법 |
+|---|---|
+| 앱 로그 설정 보기 | `app/main.py` 의 `JsonFormatter`, `docker compose logs app` |
+| 로그가 흘러가는 길 | `init/filebeat`, `init/logstash` 설정 읽기 |
+| Elasticsearch 에서 찾기 | `curl 'localhost:9200/logs-*/_search?q=log_type:app&size=3&pretty'` |
+| Loki 에서 찾기 (Explore) | `{log_type="app", level="ERROR"}`, `{log_type="nginx"} \|= "/db/slow"` |
+
+## 11강 모니터링
+
+Explore 에서 PromQL 로 먼저 보고, 대시보드 패널로 옮긴다.
+
+| 보는 것 | PromQL |
+|---|---|
+| 초당 요청 수 | `sum by (path, status) (rate(http_requests_total[1m]))` |
+| 95% 응답 시간 | `histogram_quantile(0.95, sum by (le, path) (rate(http_request_duration_seconds_bucket[1m])))` |
+| 커넥션 풀 | `db_pool_checked_out`, `db_pool_size` |
+| 메모리 | `process_resident_memory_bytes{job="dev-guide-python-app"}` |
+| CPU | `rate(process_cpu_seconds_total{job="dev-guide-python-app"}[1m])` |
+
+### 일부러 망가뜨리기
+
+```bash
+# 커넥션 풀 소진 : 풀 5개, 대기 3초 -> 10개를 보내면 5개는 500
+for i in $(seq 1 10); do curl -s -o /dev/null -w "%{http_code} %{time_total}\n" 'localhost/db/slow?seconds=5' & done; wait
+
+# 메모리 소진 : 512MB 에서 컨테이너가 죽고 다시 뜬다 (요청은 502)
+curl -i localhost/heap-full
+
+# 스택 오버플로 : 500, 로그에 traceback
+curl -i localhost/stack-overflow
+```
+
+### 수집 주기
+
+`init/prometheus/prometheus.yml` 의 `scrape_interval` 을 1s 에서 15s 로 바꾸고 `docker compose restart prometheus`.
+풀 소진처럼 몇 초 만에 끝나는 일은 수집 사이에 지나가 그래프에 안 보일 수 있다.
+
+## Spring repo 와 다른 점
+
+- 앱도 컨테이너로 띄운다. Python 은 JVM 의 `-Xmx` 같은 힙 상한이 없어서 컨테이너 메모리 제한을 둔다.
+  그래서 메모리를 다 쓰면 예외(OutOfMemoryError)가 아니라 프로세스가 죽는다.
+- 앱 로그 파일도 filebeat 가 수집한다.
+- nginx 로그 파일 이름을 `app.access.log` 로 바꿨다. 기본 이름은 stdout 으로 가는 링크라 파일로 읽을 수 없다.
+- uvicorn 워커는 1개다. 여러 개면 워커마다 지표가 따로라 별도 설정(multiprocess mode)이 필요하다.
+- tracing(pinpoint)과 slack 알람은 넣지 않았다.

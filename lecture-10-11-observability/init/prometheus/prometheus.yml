@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 15s        # 기본 수집 주기
+
+scrape_configs:
+  - job_name: 'prometheus'
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'grafana'
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['grafana:3000']
+
+  - job_name: 'dev-guide-python-app'
+    scrape_interval: 1s       # 15s 로 바꿔 보고 그래프가 어떻게 달라지는지 본다
+    static_configs:
+      - targets: ['app:8081']

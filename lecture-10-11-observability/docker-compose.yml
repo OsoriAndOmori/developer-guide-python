@@ -1,0 +1,112 @@
+name: lecture10
+
+services:
+  app:                          # Spring repo 의 application-web-mvc 역할 (8080, 지표 8081)
+    build: ./app
+    ports: ["8080:8080", "8081:8081"]
+    mem_limit: 512m             # 메모리를 다 쓰는 실습용. 넘으면 컨테이너가 죽는다 (OOMKilled)
+    memswap_limit: 512m         # swap 을 안 쓰게 해서 512MB 에서 바로 죽도록
+    restart: unless-stopped
+    volumes:
+      - ./app:/srv:ro           # 코드를 고치면: docker compose restart app
+      - app-logs:/var/log/app
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  mysql:
+    image: mysql:8.0.36
+    ports: ["3306:3306"]
+    environment:
+      - MYSQL_ROOT_PASSWORD=admin
+      - MYSQL_DATABASE=dev_guide
+      - MYSQL_USER=dev
+      - MYSQL_PASSWORD=dev.password
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - ./init/mysql:/docker-entrypoint-initdb.d:ro
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h127.0.0.1", "-uroot", "-padmin"]
+      interval: 3s
+      retries: 40
+
+  prometheus:                   # 지표를 주기적으로 가져와(pull) 저장
+    image: prom/prometheus:v3.1.0
+    ports: ["9090:9090"]
+    volumes:
+      - ./init/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:                      # 보는 화면. 데이터 소스는 직접 연결해 본다
+    image: grafana/grafana:11.4.0
+    ports: ["3000:3000"]
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["80:80"]
+    volumes:
+      - ./init/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - nginx-logs:/var/log/nginx
+    depends_on: [app]
+
+  filebeat:                     # 로그 파일을 읽어 logstash 로 보냄
+    image: docker.elastic.co/beats/filebeat:8.6.2
+    user: root
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - ./init/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - nginx-logs:/var/log/nginx:ro
+      - app-logs:/var/log/app:ro
+      - filebeat-data:/usr/share/filebeat/data
+    depends_on: [logstash]
+
+  logstash:                     # 로그를 쪼개고 다듬어 elasticsearch, loki 두 곳에 저장
+    build: ./init/logstash
+    environment:
+      - "LS_JAVA_OPTS=-Xms256m -Xmx256m"
+      - XPACK_MONITORING_ENABLED=false
+    volumes:
+      - ./init/logstash/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+    ports: ["5044:5044"]
+    depends_on: [elasticsearch, loki]
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.6.2
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+    ports: ["9200:9200"]
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+
+  loki:
+    image: grafana/loki:2.8.2
+    command: -config.file=/etc/loki/local-config.yaml
+    ports: ["3100:3100"]
+
+  influxdb:                     # k6 부하 테스트 결과 저장
+    image: influxdb:1.8
+    environment:
+      - INFLUXDB_DB=k6
+    ports: ["8086:8086"]
+
+  k6:                           # 평소에는 안 뜬다: docker compose run --rm k6
+    image: grafana/k6:0.55.0
+    profiles: ["load"]
+    command: ["run", "--out", "influxdb=http://influxdb:8086/k6", "/k6/sample.js"]
+    volumes:
+      - ./k6:/k6:ro
+
+volumes:
+  mysql-data:
+  prometheus-data:
+  grafana-data:
+  nginx-logs:
+  app-logs:
+  filebeat-data:
+  es-data:
