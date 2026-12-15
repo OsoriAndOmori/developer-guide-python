@@ -143,10 +143,12 @@ app (OTel SDK) --OTLP :4317--> jaeger
 | 해 볼 것 | 보이는 것 |
 |---|---|
 | `curl 'localhost/sample?id=1'` | 요청 안에 `connect` 와 `SELECT` 구간 |
+| `curl -X POST localhost/order` | 내가 만든 함수의 호출 트리. `calculate_price` 아래 `SELECT` 20개(N+1), `send_notification` 0.3초 |
 | `/db/slow?seconds=4` 를 7개 동시에 | 성공은 `SELECT` 가 4초, 실패는 `connect` 가 3초이고 SQL 까지 못 감 (풀 고갈) |
 | Kibana 에서 `app.trace_id : *` | 로그의 `app.trace_id` 를 Jaeger 오른쪽 위 검색창에 넣으면 그 요청의 트레이스 |
 
 - 켜는 방법은 `docker-compose.otel.yml` 에 있다. SQLAlchemy 와 logging 은 `opentelemetry-instrument` 로 감싸기만 하면 된다.
+- 내가 만든 함수는 자동으로 안 잡힌다. `app/main.py` 의 `@tracer.start_as_current_span(...)` 처럼 표시한다.
 - FastAPI 는 요청 로그에도 trace_id 가 남도록 `app/main.py` 맨 아래에서 직접 붙인다.
 - 여기서는 앱이 Jaeger 로 바로 보낸다. 실제로는 중간에 OTel Collector 를 두는 경우가 많다.
 - 끌 때: `docker compose -f docker-compose.yml -f docker-compose.otel.yml down`

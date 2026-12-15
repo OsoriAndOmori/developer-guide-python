@@ -5,6 +5,7 @@ import os
 import time
 
 from fastapi import FastAPI, Request
+from opentelemetry import trace
 from prometheus_client import Counter, Gauge, Histogram, start_http_server
 from sqlalchemy import create_engine, text
 
@@ -42,6 +43,11 @@ start_http_server(8081)
 
 app = FastAPI()
 leaks: list[bytes] = []
+tracer = trace.get_tracer(__name__)  # OTel 을 끄면 아래 데코레이터는 아무것도 하지 않는다
+
+with engine.begin() as conn:
+    conn.execute(text("CREATE TABLE IF NOT EXISTS orders "
+                      "(id BIGINT AUTO_INCREMENT PRIMARY KEY, total INT NOT NULL)"))
 
 
 @app.middleware("http")
@@ -101,6 +107,47 @@ def stack_overflow():
     except RecursionError:
         log.exception("stack overflow")
         raise
+
+
+# ---------- 메서드 단위 tracing : 내가 만든 함수는 표시해 줘야 구간(span)이 생긴다 ----------
+@tracer.start_as_current_span("check_stock")
+def check_stock():
+    with engine.connect() as conn:
+        conn.execute(text("SELECT COUNT(*) FROM sample"))
+
+
+@tracer.start_as_current_span("calculate_price")
+def calculate_price(items: int) -> int:
+    total = 0
+    with engine.connect() as conn:
+        for i in range(items):  # 일부러 N+1 : 상품마다 쿼리를 한 번씩
+            total += conn.execute(text("SELECT 1000 + SLEEP(0.005) + :i"), {"i": i}).scalar()
+    return int(total)
+
+
+@tracer.start_as_current_span("save_order")
+def save_order(total: int) -> int:
+    with engine.begin() as conn:
+        return conn.execute(text("INSERT INTO orders (total) VALUES (:t)"), {"t": total}).lastrowid
+
+
+@tracer.start_as_current_span("send_notification")
+def send_notification():
+    time.sleep(0.3)  # 느린 외부 호출 흉내. 함수에 표시가 없으면 트레이스에는 빈 시간으로만 보인다
+
+
+@tracer.start_as_current_span("create_order")
+def create_order(items: int):
+    check_stock()
+    total = calculate_price(items)
+    order_id = save_order(total)
+    send_notification()
+    return {"order_id": order_id, "total": total}
+
+
+@app.post("/order")
+def order(items: int = 20):
+    return create_order(items)
 
 
 # OTel 을 켰을 때만. 위의 observe 미들웨어보다 바깥에 붙어야 요청 로그에도 trace_id 가 남는다
