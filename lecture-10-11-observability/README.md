@@ -153,3 +153,20 @@ app (OTel SDK) --OTLP :4317--> jaeger
 - 여기서는 앱이 Jaeger 로 바로 보낸다. 실제로는 중간에 OTel Collector 를 두는 경우가 많다.
 - 끌 때: `docker compose -f docker-compose.yml -f docker-compose.otel.yml down`
 
+## Jaeger 대신 Grafana 에서 보기 (Tempo)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.tempo.yml up -d --build
+docker compose restart nginx
+```
+
+```
+app (OTel SDK) --OTLP :4317--> tempo <-- grafana
+```
+
+| 해 볼 것 | 방법 |
+|---|---|
+| 트레이스 찾기 | Grafana > Explore > Tempo > Search, Service Name `dev-guide-python-app` |
+| 트레이스 → 로그 | 트레이스의 span 옆 로그 링크 |
+| 로그 → 트레이스 | Explore > Loki 에서 `{job="logstash"} \|= "trace_id"`, 줄을 펼쳐 `trace_id` 링크 |
+
